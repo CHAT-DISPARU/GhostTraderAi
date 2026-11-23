@@ -1,0 +1,24 @@
+
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+#trop gros
+data/raw/*
+data/processed/*
+data/datasets/*
+models/supervised/*
+models/dqn/*
+
+#truc vide
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/datasets/.gitkeep
+!models/supervised/.gitkeep
+!models/dqn/.gitkeep
+
+*.log
+*.db
+*.sqlite3
+.DS_Store
