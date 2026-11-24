@@ -32,7 +32,7 @@ def compute_future_returns(df: pd.DataFrame, horizon: int = 3) -> pd.Series:
 	return (future_close - df["close"]) / df["close"]
 
 
-def calibrate_thresholds(train_returns: pd.Series, lower_q: float = 0.33, upper_q: float = 0.67) -> tuple[float, float]:
+def calibrate_thresholds(train_returns: pd.Series, lower_q: float = 0.25, upper_q: float = 0.75) -> tuple[float, float]:
 	"""
 	determine les seuils (Baisse / Neutre / Hausse) uniquement sur les rendements du train set.
 	"""

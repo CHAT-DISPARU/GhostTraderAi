@@ -32,7 +32,7 @@ logger = get_logger(__name__)
 
 
 class DataStorage:
-    """Gère le stockage immuable (CSV + SQLite) et les mises à jour incrémentales."""
+    """gere le stockage immuable (CSV + SQLite) et les mise a jour incremeny"""
 
     def __init__(self, raw_dir: Path = RAW_DATA_DIR):
         self.raw_dir = Path(raw_dir)
@@ -46,18 +46,18 @@ class DataStorage:
         return csv_path, db_path, meta_path
 
     def save_raw(self, df: pd.DataFrame, symbol: str = SYMBOL, interval: str = INTERVAL, source: str = "Binance Futures API") -> None:
-        """Sauvegarde les données brutes en CSV et SQLite + métadonnées de traçabilité."""
+        """sauvgarde les donnees brutes en CSV SQLite + metadonnees de tracabilite"""
         csv_path, db_path, meta_path = self._get_paths(symbol, interval)
 
-        # 1. Sauvegarde CSV
+        #sauvaegarde csv
         df.to_csv(csv_path, index=False)
 
-        # 2. Sauvegarde SQLite
+        #sauvegardesql lite
         with sqlite3.connect(db_path) as conn:
             df.to_sql("klines", conn, if_exists="replace", index=False)
             conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_timestamp ON klines(timestamp);")
 
-        # 3. Journalisation des métadonnées (source, date, plage temporelle)
+        #journalisatio des metadonnees (source,date,plage temporelle)
         metadata = {
             "symbol": symbol.upper(),
             "interval": interval,
@@ -73,7 +73,7 @@ class DataStorage:
         logger.info(f"Données brutes sauvegardées : {csv_path.name} & {db_path.name} ({len(df)} lignes)")
 
     def load_raw(self, symbol: str = SYMBOL, interval: str = INTERVAL) -> pd.DataFrame:
-        """Charge les données brutes depuis le CSV."""
+        """Charge donnes brutes from CSV."""
         csv_path, _, _ = self._get_paths(symbol, interval)
         if not csv_path.exists():
             raise FileNotFoundError(f"Aucun fichier brut trouvé : {csv_path}")
@@ -87,8 +87,8 @@ class DataStorage:
         interval: str = INTERVAL,
     ) -> pd.DataFrame:
         """
-        Met à jour l'historique existant en ne téléchargeant que les nouvelles bougies manquantes,
-        ou lance un téléchargement complet si aucun fichier n'existe encore.
+        Met a jour historique existant en ne telechargeant que les nouvelles bougies manquantes,
+        ou lance un telechargement complet si aucun fichier n'existe encore.
         """
         csv_path, _, _ = self._get_paths(symbol, interval)
 
