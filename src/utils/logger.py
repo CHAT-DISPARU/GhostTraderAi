@@ -22,7 +22,20 @@
 import logging
 import sys
 from pathlib import Path
+from config.data import ROOT_DIR
+from datetime import datetime
 
+LOGS_DIR = ROOT_DIR / "logs"
+_SESSION_LOG_PATH: Path | None = None
+
+
+def _default_log_path() -> Path:
+	global _SESSION_LOG_PATH
+	if _SESSION_LOG_PATH is None:
+		LOGS_DIR.mkdir(parents=True, exist_ok=True)
+		stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+		_SESSION_LOG_PATH = LOGS_DIR / f"run_{stamp}.log"
+	return _SESSION_LOG_PATH
 
 def	get_logger(name: str, log_file: str | None = None, level: int = logging.INFO) -> logging.Logger:
 	"""create and config logger (console + file optional)"""
@@ -40,11 +53,10 @@ def	get_logger(name: str, log_file: str | None = None, level: int = logging.INFO
 	console_handler = logging.StreamHandler(sys.stdout)
 	console_handler.setFormatter(formatter)
 	logger.addHandler(console_handler)
-	if log_file:
-		path = Path(log_file)
-		path.parent.mkdir(parents=True, exist_ok=True)
-		file_handler = logging.FileHandler(path, encoding="utf-8")
-		file_handler.setFormatter(formatter)
-		logger.addHandler(file_handler)
+	path = Path(log_file) if log_file else _default_log_path()
+	path.parent.mkdir(parents=True, exist_ok=True)
+	file_handler = logging.FileHandler(path, encoding="utf-8")
+	file_handler.setFormatter(formatter)
+	logger.addHandler(file_handler)
 
 	return logger
