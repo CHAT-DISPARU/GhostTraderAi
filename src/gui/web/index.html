@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GhostTrader AI</title>
+<style>
+:root{--bg:#070b14;--bg2:#0d1424;--card:#111a2e;--line:#1e2a45;--tx:#d7e2ff;--mut:#7384ad;--cy:#22d3ee;--mg:#e879f9;--up:#34d399;--dn:#fb4f6b;--am:#fbbf24}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:radial-gradient(1200px 600px at 80% -10%,#142046 0,transparent 60%),var(--bg);color:var(--tx);font:13px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;overflow:hidden}
+nav{width:190px;background:linear-gradient(180deg,#0b1222,#080d19);border-right:1px solid var(--line);padding:16px 10px;display:flex;flex-direction:column;gap:6px;flex:none}
+.logo{font-weight:800;letter-spacing:.5px;font-size:16px;margin:0 8px 14px;background:linear-gradient(90deg,var(--cy),var(--mg));-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo small{display:block;color:var(--mut);font-weight:500;font-size:10px;letter-spacing:2px;-webkit-text-fill-color:var(--mut)}
+nav button{all:unset;cursor:pointer;padding:10px 12px;border-radius:10px;color:var(--mut);font-weight:600;transition:.15s}
+nav button:hover{color:var(--tx);background:#131d36}
+nav button.on{color:#fff;background:linear-gradient(90deg,#16305a,#1b2547);box-shadow:inset 2px 0 var(--cy)}
+.st{margin-top:auto;font-size:11px;color:var(--mut);padding:8px;border-top:1px solid var(--line)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);margin-right:6px}.dot.run{background:var(--am);box-shadow:0 0 8px var(--am);animation:p 1s infinite}.dot.ok{background:var(--up)}
+@keyframes p{50%{opacity:.35}}
+main{flex:1;min-width:0;position:relative}
+.page{position:absolute;inset:0;padding:16px;display:none;overflow:auto;gap:14px}
+.page.on{display:flex}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:linear-gradient(180deg,#121c33,#0e1628);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.card h3{margin:0 0 10px;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--mut)}
+label{display:block;color:var(--mut);font-size:11px;margin-bottom:3px}
+input,select{width:100%;background:#0a1122;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:7px 9px;font:inherit}
+input:focus,select:focus{outline:1px solid var(--cy)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:9px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+.btn{cursor:pointer;border:0;border-radius:9px;padding:9px 14px;font-weight:700;color:#04101c;background:linear-gradient(90deg,var(--cy),#60a5fa);font:inherit;font-weight:700}
+.btn.s{background:#1a2644;color:var(--tx);border:1px solid var(--line)}.btn.r{background:linear-gradient(90deg,var(--dn),#f97316);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+table{width:100%;border-collapse:collapse}td,th{padding:5px 7px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut);font-weight:600;font-size:11px}
+canvas{display:block;width:100%}
+.cw{position:relative;flex:1}.cw canvas{position:absolute;inset:0;width:100%;height:100%}
+.log{background:#050912;border:1px solid var(--line);border-radius:10px;padding:10px;font:11.5px/1.5 Consolas,monospace;color:#9fe8c4;height:170px;overflow:auto;white-space:pre-wrap}
+.bar{height:8px;background:#0a1122;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cy),var(--mg));width:0;transition:width .3s}
+.pb{display:flex;align-items:center;gap:8px;margin:5px 0}.pb span{width:52px;color:var(--mut)}.pb .bar{flex:1;height:10px}.pb b{width:46px;text-align:right}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px}.kv span{color:var(--mut)}
+.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}
+.big{font-size:22px;font-weight:800}
+.cm td{text-align:center;font-weight:700}
+.toast{position:fixed;right:16px;bottom:16px;background:#2a1020;border:1px solid var(--dn);color:#ffd0da;padding:10px 14px;border-radius:10px;display:none;max-width:420px;z-index:9}
+.chip{display:inline-block;padding:2px 8px;border-radius:99px;background:#16233f;color:var(--cy);font-size:11px;margin:2px}
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo">GHOSTTRADER<small>NEURAL FUTURES LAB</small></div>
+  <button data-p="data" class="on">Données &amp; modèles</button>
+  <button data-p="train">Entraînement</button>
+  <button data-p="eval">Évaluation du modèle</button>
+  <button data-p="market">Marché &amp; prédiction</button>
+  <button data-p="brain">Cerveau</button>
+  <div class="st"><span class="dot" id="sdot"></span><span id="stxt">Prêt</span><br><span id="smodel">Aucun modèle</span></div>
+</nav>
+<main>
+<!-- DONNÉES -->
+<section class="page on" id="p-data">
+  <div class="col" style="flex:1.3">
+    <div class="card"><h3>Jeux de données locaux</h3>
+      <table><thead><tr><th>Symbole</th><th>Interv.</th><th>Bougies</th><th>Début</th><th>Fin</th><th></th></tr></thead><tbody id="dsrows"></tbody></table>
+      <div class="mut" id="dsempty" style="display:none;padding:8px 0">Aucune donnée locale. Télécharge-en depuis Binance ci-contre.</div>
+    </div>
+    <div class="card"><h3>Modèles sauvegardés</h3>
+      <table><tbody id="mrows"></tbody></table>
+      <div class="mut" id="mempty" style="display:none">Aucun modèle pour l'instant.</div>
+    </div>
+  </div>
+  <div class="col" style="flex:1">
+    <div class="card"><h3>Télécharger depuis Binance Futures</h3>
+      <div class="g3"><div><label>Symbole</label><input id="dl-sym" value="BTCUSDT"></div>
+      <div><label>Intervalle</label><select id="dl-int"></select></div>
+      <div><label>Depuis (UTC)</label><input id="dl-start" value="2024-01-01"></div></div>
+      <p style="display:flex;gap:10px;align-items:center;margin:12px 0 0"><button class="btn" id="dl-go">Télécharger</button><span class="mut" id="dl-msg"></span></p>
+    </div>
+    <div class="card"><h3>Pipeline de données (dernier entraînement)</h3><div id="datasum" class="mut">Lance un entraînement pour voir le découpage train / val / test, la répartition des classes et les features utilisées.</div></div>
+  </div>
+</section>
+
+<!-- ENTRAINEMENT -->
+<section class="page" id="p-train">
+  <div class="col" style="width:345px;flex:none">
+    <div class="card"><h3>Configuration</h3>
+      <div class="g2"><div><label>Nom du modèle</label><input id="c-name" value="gui_conv_gru"></div>
+      <div><label>Jeu de données</label><select id="c-ds"></select></div>
+      <div><label>Début (optionnel)</label><input id="c-start" placeholder="2024-06-01"></div>
+      <div><label>Fin (optionnel)</label><input id="c-end" placeholder="2025-12-31"></div>
+      <div><label>Fenêtre (bougies)</label><input id="c-window" type="number"></div>
+      <div><label>Horizon (bougies)</label><input id="c-horizon" type="number"></div>
+      <div><label>Cible (Étape 2)</label><select id="c-tmode"><option value="triple_barrier">Triple Barrière (ATR)</option><option value="atr">Rendement / ATR</option><option value="return">Rendement brut</option></select></div>
+      <div><label>Mult. ATR (vide = auto)</label><input id="c-atrm" placeholder="auto"></div>
+      <div><label>Architecture</label><select id="c-arch"><option value="conv_gru">Conv1D → GRU (hybride)</option><option value="gru">GRU (récurrent)</option><option value="mlp">MLP (couches denses)</option><option value="conv">Conv1D seule</option></select></div>
+      <div><label>Unités GRU</label><input id="c-gru" type="number" value="32" min="1" max="256"></div>
+      <div><label>Filtres Conv1D</label><input id="c-cfilt" type="number" value="32" min="1" max="256"></div>
+      <div><label>Kernel Conv1D</label><input id="c-ckern" type="number" value="3" min="1" max="15"></div>
+      <div style="grid-column:1/3"><label>Couches denses cachées (ex : 32 ou 128,64)</label><input id="c-hidden"></div>
+      <div><label>Learning rate</label><input id="c-lr"></div>
+      <div><label>Weight decay (&gt;0 = AdamW)</label><input id="c-wd" value="0.01"></div>
+      <div><label>Batch</label><input id="c-batch" type="number"></div>
+      <div><label>Epochs</label><input id="c-epochs" type="number"></div>
+      <div><label>Patience</label><input id="c-pat" type="number"></div>
+      <div><label>Seed</label><input id="c-seed" type="number"></div>
+      <div style="grid-column:1/3"><label>Loss</label><select id="c-loss"></select></div>
+      <div><label>Optimiseur</label><select id="c-opt"></select></div>
+      <div><label>Activation</label><select id="c-act"></select></div>
+      <div id="c-momw" style="grid-column:1/3;display:none"><label>Momentum (SGD)</label><input id="c-mom" value="0.9"></div></div>
+      <button class="btn s" id="c-preset" style="width:100%;margin-top:10px">★ Préréglage Conv → GRU + Triple Barrière</button>
+      <p style="display:flex;gap:8px;margin:10px 0 0"><button class="btn" id="t-go" style="flex:1">▶ Lancer</button><button class="btn r" id="t-stop" disabled>■ Stop</button></p>
+    </div>
+    <div class="card"><h3>Progression</h3><div class="bar"><i id="t-bar"></i></div><div class="mut" id="t-prog" style="margin-top:6px">—</div></div>
+  </div>
+  <div class="col" style="flex:1">
+    <div class="g2" style="gap:14px">
+      <div class="card"><h3>Loss (train / val)</h3><canvas id="cv-loss" data-h="175"></canvas></div>
+      <div class="card"><h3>Accuracy &amp; F1 (val)</h3><canvas id="cv-acc" data-h="175"></canvas></div>
+    </div>
+    <div class="g2" style="gap:14px;flex:1">
+      <div class="card" style="display:flex;flex-direction:column"><h3>Journal</h3><div class="log" id="log" style="flex:1"></div></div>
+      <div class="card" style="overflow:auto"><h3>Vraies métriques &amp; Mini-Backtest (Test)</h3><div id="res" class="mut">En attente de la fin de l'entraînement.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- EVALUATION -->
+<section class="page" id="p-eval">
+  <div class="col" style="flex:1">
+    <div class="card" style="padding:10px;flex:1;display:flex;flex-direction:column">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+        <button class="btn" id="e-new">🎲 Période au hasard</button>
+        <button class="btn s" id="e-reveal">👁 Voir la suite</button>
+        <select id="e-mode" style="width:auto"><option value="test">Données de test (jamais vues)</option><option value="all">Toute la base</option></select>
+        <label style="margin:0"><input type="checkbox" id="e-auto" style="width:auto"> révéler tout de suite</label>
+        <span class="mut" id="e-info" style="margin-left:auto"></span>
+      </div>
+      <div class="cw" style="min-height:360px"><canvas id="cv-replay"></canvas></div>
+    </div>
+  </div>
+  <div class="col" style="width:360px;flex:none;overflow:auto">
+    <div class="card"><h3>Verdict de cette période</h3><div id="e-verdict" class="mut">Tire une période au hasard : le modèle voit la fenêtre à gauche, prédit, puis tu révèles ce que le marché a vraiment fait.</div></div>
+    <div class="card"><h3>Qualité globale &amp; Backtest avec frais</h3>
+      <p style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><select id="e-n" style="width:auto"><option>100</option><option selected>300</option><option>1000</option></select><button class="btn s" id="e-eval">Évaluer sur N périodes</button></p>
+      <div id="e-global" class="mut">Compare le modèle à la réalité et simule le trading avec frais.</div></div>
+  </div>
+</section>
+
+<!-- MARCHE -->
+<section class="page" id="p-market">
+  <div class="col" style="flex:1">
+    <div class="card" style="padding:10px;flex:1;display:flex;flex-direction:column">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+        <select id="m-ds" style="width:auto"></select>
+        <select id="m-n" style="width:auto"><option>200</option><option selected>400</option><option>800</option><option>1500</option></select>
+        <button class="btn s" id="m-load">Charger</button>
+        <label style="margin:0 0 0 8px"><input type="checkbox" id="m-ghost" checked style="width:auto"> Pensée du bot</label>
+        <label style="margin:0"><input type="checkbox" id="m-mark" checked style="width:auto"> Signaux</label>
+        <label style="margin:0 0 0 6px">confiance ≥ <b id="m-thv">45</b>%</label><input id="m-th" type="range" min="34" max="90" value="45" style="width:100px;padding:0">
+        <span class="mut" id="m-hint" style="margin-left:auto">molette = zoom · glisser = déplacer · clic = sélectionner</span>
+      </div>
+      <div class="cw" style="min-height:340px"><canvas id="cv-chart" style="cursor:crosshair"></canvas></div>
+    </div>
+  </div>
+  <div class="col" style="width:300px;flex:none">
+    <div class="card"><h3>Prédiction</h3>
+      <button class="btn" id="m-pred" style="width:100%">⚡ Prédire la prochaine bougie</button>
+      <div id="m-predout" style="margin-top:12px" class="mut">Charge un modèle (onglet Données) puis lance la prédiction.</div></div>
+    <div class="card"><h3>Bougie sélectionnée</h3><div id="m-sel" class="mut">Survole le graphique.</div></div>
+    <div class="card"><h3>Légende</h3><div class="mut" style="line-height:1.8">
+      <span style="color:var(--mg)">━</span> trajectoire pensée par le bot (indicative)<br>
+      <span class="up">▲</span> / <span class="dn">▼</span> signal haussier / baissier<br>
+      Panneau bas : score = P(hausse) − P(baisse)</div></div>
+  </div>
+</section>
+
+<!-- CERVEAU -->
+<section class="page" id="p-brain">
+  <div class="card" style="flex:1;padding:8px;display:flex;flex-direction:column">
+    <div style="display:flex;gap:12px;align-items:center;margin:2px 6px 6px"><b style="letter-spacing:1.5px;font-size:11px;color:var(--mut)">RÉSEAU DE NEURONES</b>
+      <span id="b-info" class="mut"></span><span style="margin-left:auto" class="mut">halo = activation · anneau = poids en mouvement · clic = inspecter</span>
+      <button class="btn s" id="b-ref">↻</button></div>
+    <div class="cw" style="min-height:420px"><canvas id="cv-brain" style="cursor:pointer"></canvas></div>
+  </div>
+  <div class="col" style="width:330px;flex:none;overflow:auto">
+    <div class="card">
+      <h3>Neurone / Unité GRU / Filtre</h3>
+      <div id="b-neuron" class="mut">Clique sur un neurone, un filtre Conv1D ou une unité GRU.</div>
+      <div id="b-lag-wrap" style="display:none;margin-top:12px">
+        <label id="b-lag-lbl">Activité temporelle dans la fenêtre (t-W → t)</label>
+        <canvas id="cv-lag" data-h="95"></canvas>
+      </div>
+      <div id="b-hist-wrap" style="display:none;margin-top:12px">
+        <label>Distribution des poids</label>
+        <canvas id="cv-hist" data-h="95"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const DPR=Math.min(window.devicePixelRatio||1,2);
+let INFO={},CUR={},BRAINDATA=null,SELTS=null,CH=null,SER=null,TRAIN={},R=null,REVEALED=false,BRAIN_NODES=[];
+let VIEW={start:0,count:120,hover:-1,drag:false,dragX:0,dragStart:0};
+
+async function api(p,body){
+  const r=await fetch(p,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const j=await r.json();
+  if(j.error)throw new Error(j.error);
+  return j;
+}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',5000)}
+const D=ms=>new Date(ms).toISOString().slice(0,16).replace('T',' ');
+function fit(c){
+  const fixed=c.getAttribute('data-h');
+  if(fixed)c.style.height=fixed+'px';
+  const r=(fixed?c:c.parentElement).getBoundingClientRect();
+  const w=Math.max(10,r.width),h=Math.max(10,fixed?+fixed:r.height);
+  c.width=w*DPR;c.height=h*DPR;
+  const x=c.getContext('2d');
+  x.setTransform(DPR,0,0,DPR,0,0);
+  return[x,w,h];
+}
+
+$$('nav button').forEach(b=>b.onclick=()=>{
+  $$('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  $$('.page').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p));
+  if(b.dataset.p==='eval'&&!R)newReplay();
+  if(b.dataset.p==='market')loadMarket(false);
+  if(b.dataset.p==='brain')loadBrain();
+  if(b.dataset.p==='train')drawCurves();
+});
+
+async function refreshInfo(){
+  INFO=await api('/api/info');CUR=INFO.current||{};
+  const opts=INFO.datasets.map((d,i)=>`<option value="${i}">${d.symbol} · ${d.interval} · ${d.rows} bougies</option>`).join('');
+  ['#c-ds','#m-ds'].forEach(s=>{const v=$(s).value;$(s).innerHTML=opts||'<option value="">—</option>';if(v)$(s).value=v});
+  $('#dsrows').innerHTML=INFO.datasets.map(d=>`<tr><td><b>${d.symbol}</b></td><td>${d.interval}</td><td>${d.rows.toLocaleString()}</td><td>${D(d.start)}</td><td>${D(d.end)}</td><td></td></tr>`).join('');
+  $('#dsempty').style.display=INFO.datasets.length?'none':'block';
+  $('#mrows').innerHTML=INFO.models.map(m=>`<tr><td><b>${m}</b></td><td style="text-align:right"><button class="btn s" onclick="loadModel('${m}')">Charger</button></td></tr>`).join('');
+  $('#mempty').style.display=INFO.models.length?'none':'block';
+  $('#dl-int').innerHTML=INFO.intervals.map(i=>`<option ${i==='5m'?'selected':''}>${i}</option>`).join('');
+  $('#c-loss').innerHTML=INFO.losses.map(l=>`<option>${l}</option>`).join('');
+  $('#c-opt').innerHTML=INFO.optimizers.map(l=>`<option>${l}</option>`).join('');
+  $('#c-act').innerHTML=INFO.activations.map(l=>`<option>${l}</option>`).join('');
+  setStatus();
+}
+
+function setStatus(){
+  const s=TRAIN.state||INFO.train_state||'idle';
+  const dot=$('#sdot');
+  dot.className='dot '+(s==='running'?'run':s==='done'?'ok':'');
+  $('#stxt').textContent={idle:'Prêt',running:'Entraînement…',done:'Entraînement terminé',stopped:'Arrêté',error:'Erreur'}[s]||s;
+  $('#smodel').textContent=CUR.name?`Modèle : ${CUR.name}`:'Aucun modèle';
+}
+
+const OPT_LR={adam:.001,adamw:.0005,sgd:.01,rmsprop:.0005};
+$('#c-opt').onchange=()=>{
+  const o=$('#c-opt').value;
+  $('#c-lr').value=OPT_LR[o];
+  $('#c-momw').style.display=o==='sgd'?'block':'none';
+  if(o==='adamw'&&+$('#c-wd').value===0)$('#c-wd').value=.01;
+};
+$('#c-preset').onclick=()=>{
+  $('#c-arch').value='conv_gru';$('#c-tmode').value='triple_barrier';$('#c-atrm').value='';
+  $('#c-gru').value=32;$('#c-cfilt').value=32;$('#c-ckern').value=3;
+  $('#c-opt').value='adamw';$('#c-act').value='relu';$('#c-loss').value='labelSmoothingCrossentropy';
+  $('#c-hidden').value='32';$('#c-lr').value=.0005;$('#c-wd').value=.01;
+  $('#c-batch').value=128;$('#c-epochs').value=50;$('#c-pat').value=10;
+  $('#c-window').value=48;$('#c-horizon').value=3;$('#c-momw').style.display='none';
+};
+function fillDefaults(){
+  const d=INFO.defaults;
+  $('#c-window').value=d.window_size;$('#c-horizon').value=d.prediction_horizon;$('#c-hidden').value='32';
+  $('#c-lr').value=d.learning_rate;$('#c-batch').value=d.batch_size;$('#c-epochs').value=d.epochs;
+  $('#c-pat').value=d.patience;$('#c-seed').value=d.seed;$('#c-opt').value='adamw';$('#c-loss').value='labelSmoothingCrossentropy';
+}
+async function loadModel(name){
+  const i=+($('#m-ds').value||0);const ds=INFO.datasets[i]||{};
+  try{
+    const r=await api('/api/model/load',{name,symbol:ds.symbol,interval:ds.interval});
+    CUR=r.meta;R=null;SER=null;setStatus();toast('Modèle chargé : '+name);
+  }catch(e){toast(e.message)}
+}
+$('#dl-go').onclick=async()=>{
+  try{await api('/api/download',{symbol:$('#dl-sym').value,interval:$('#dl-int').value,start:$('#dl-start').value});pollDl()}catch(e){toast(e.message)}
+};
+async function pollDl(){
+  const i=await api('/api/info');$('#dl-msg').textContent=i.dl.msg;
+  if(i.dl.state==='running')setTimeout(pollDl,1200);else if(i.dl.state==='done')refreshInfo();
+}
+
+/* ==================== ENTRAINEMENT & METRIQUES ==================== */
+$('#t-go').onclick=async()=>{
+  const ds=INFO.datasets[+$('#c-ds').value];if(!ds)return toast('Télécharge d\'abord des données.');
+  const hidden=$('#c-hidden').value.split(',').map(s=>parseInt(s)).filter(x=>x>0);
+  try{
+    await api('/api/train/start',{
+      name:$('#c-name').value,symbol:ds.symbol,interval:ds.interval,
+      start:$('#c-start').value,end:$('#c-end').value,
+      window:+$('#c-window').value,horizon:+$('#c-horizon').value,
+      target_mode:$('#c-tmode').value,atr_multiplier:$('#c-atrm').value,
+      hidden,architecture:$('#c-arch').value,
+      gru_units:+$('#c-gru').value,conv_filters:+$('#c-cfilt').value,conv_kernel_size:+$('#c-ckern').value,
+      optimizer:$('#c-opt').value,activation:$('#c-act').value,momentum:+$('#c-mom').value,
+      lr:+$('#c-lr').value,weight_decay:+$('#c-wd').value,
+      batch:+$('#c-batch').value,epochs:+$('#c-epochs').value,patience:+$('#c-pat').value,
+      seed:+$('#c-seed').value,loss:$('#c-loss').value
+    });
+    $('#res').innerHTML='Entraînement en cours…';pollTrain();
+  }catch(e){toast(e.message)}
+};
+$('#t-stop').onclick=()=>api('/api/train/stop',{});
+
+async function pollTrain(){
+  try{TRAIN=await api('/api/train/status')}catch(e){return}
+  const run=TRAIN.state==='running';$('#t-go').disabled=run;$('#t-stop').disabled=!run;setStatus();
+  const lg=$('#log');const atb=lg.scrollTop+lg.clientHeight>=lg.scrollHeight-20;
+  lg.textContent=(TRAIN.log||[]).join('\n');if(atb)lg.scrollTop=lg.scrollHeight;
+  $('#t-bar').style.width=(TRAIN.epochs?100*TRAIN.epoch/TRAIN.epochs:0)+'%';
+  $('#t-prog').textContent=run||TRAIN.epoch?`epoch ${TRAIN.epoch}/${TRAIN.epochs}`:'—';
+  drawCurves();renderData();
+  if(run){
+    if($('#p-brain').classList.contains('on'))loadBrain();
+    setTimeout(pollTrain,1500);
+  }else{
+    if(TRAIN.test)renderResult();
+    if(TRAIN.state==='error')toast(TRAIN.error);
+    refreshInfo();
+  }
+}
+
+function renderData(){
+  const d=TRAIN.data;if(!d)return;
+  const c=d.classes;
+  $('#datasum').innerHTML=`
+    <div class="kv" style="margin-bottom:8px">
+      <span>Mode cible</span><b>${d.target_mode}${d.barrier_mult?` (±${d.barrier_mult} ATR)`:''}</b>
+      <span>Seuils</span><b>${d.thresholds[0].toFixed(4)} / ${d.thresholds[1].toFixed(4)}</b>
+      <span>Train / Val / Test</span><b>${d.shapes.train[0]} / ${d.shapes.val[0]} / ${d.shapes.test[0]} fenêtres (${d.shapes.train[1]}×${d.shapes.train[2]})</b>
+      <span>Classes Train (B/N/H)</span><b>${c.train.join(' / ')}</b>
+      <span>Classes Test (B/N/H)</span><b>${c.test.join(' / ')}</b>
+    </div>
+    <div>${(d.features||[]).map(f=>`<span class="chip">${f}</span>`).join('')}</div>`;
+}
+
+function lineChart(cv,series,o={}){
+  const[x,w,h]=fit(cv);const P={l:38,r:8,t:8,b:18};const n=Math.max(...series.map(s=>s.d.length),2);
+  let vals=series.flatMap(s=>s.d).filter(v=>v!=null&&isFinite(v));
+  let mn=o.min??Math.min(...vals,0),mx=o.max??Math.max(...vals,1);
+  if(!isFinite(mn)){mn=0;mx=1}if(mx-mn<1e-9)mx=mn+1;
+  x.strokeStyle='#1e2a45';x.fillStyle='#7384ad';x.font='10px sans-serif';x.lineWidth=1;
+  for(let i=0;i<=4;i++){const y=P.t+(h-P.t-P.b)*i/4;x.beginPath();x.moveTo(P.l,y);x.lineTo(w-P.r,y);x.stroke();x.fillText((mx-(mx-mn)*i/4).toFixed(3),2,y+3)}
+  series.forEach(s=>{x.strokeStyle=s.c;x.lineWidth=2;x.beginPath();let st=false;s.d.forEach((v,i)=>{if(v==null||!isFinite(v)){st=false;return}const px=P.l+(w-P.l-P.r)*(n>1?i/(n-1):0),py=P.t+(h-P.t-P.b)*(1-(v-mn)/(mx-mn));st?x.lineTo(px,py):x.moveTo(px,py);st=true});x.stroke()});
+  let lx=P.l;series.forEach(s=>{x.fillStyle=s.c;x.fillRect(lx,h-11,8,3);x.fillStyle='#7384ad';x.fillText(s.n,lx+11,h-5);lx+=s.n.length*6+28});
+}
+function drawCurves(){
+  const H=TRAIN.history||{};
+  lineChart($('#cv-loss'),[{n:'train',d:H.loss||[],c:'#22d3ee'},{n:'val',d:H.val_loss||[],c:'#e879f9'}],{min:undefined});
+  lineChart($('#cv-acc'),[{n:'acc train',d:H.acc||[],c:'#22d3ee'},{n:'acc val',d:H.val_acc||[],c:'#34d399'},{n:'f1 val',d:H.val_f1||[],c:'#fbbf24'}],{min:0,max:1});
+}
+
+function renderBacktestBlock(bt,sweep,cm){
+  let html='';
+  if(bt){
+    html+=`<div class="g3" style="margin-bottom:8px">
+      <div><div class="mut">Net PnL (seuil ${(bt.conf_threshold*100).toFixed(0)}%)</div><div class="big ${bt.total_return_pct>=0?'up':'dn'}">${bt.total_return_pct>=0?'+':''}${bt.total_return_pct.toFixed(2)}%</div></div>
+      <div><div class="mut">WinRate / Trades</div><div class="big">${(bt.win_rate*100).toFixed(1)}% <small class="mut">(${bt.n_trades})</small></div></div>
+      <div><div class="mut">Sharpe / PF</div><div class="big">${bt.sharpe_ratio.toFixed(2)} <small class="mut">/ ${bt.profit_factor.toFixed(2)}</small></div></div>
+    </div>
+    <div class="kv" style="margin-bottom:8px;font-size:12px">
+      <span>Longs / Shorts</span><b>${bt.long_trades} / ${bt.short_trades}</b>
+      <span>Max Drawdown</span><b class="dn">-${bt.max_drawdown_pct.toFixed(2)}%</b>
+      <span>Frais + Slippage</span><b>${bt.total_fees_pct.toFixed(2)}%</b>
+      <span>Capital final</span><b>${bt.final_balance.toFixed(2)} USDT</b>
+    </div>`;
+  }
+  if(sweep&&sweep.length){
+    html+=`<table style="font-size:11px;margin-bottom:8px"><thead><tr><th>Seuil</th><th>Trades</th><th>WinRate</th><th>Net PnL</th><th>PF</th><th>Sharpe</th></tr></thead><tbody>`+
+      sweep.map(r=>`<tr><td>${(r.conf_threshold*100).toFixed(0)}%</td><td>${r.n_trades}</td><td>${(r.win_rate*100).toFixed(1)}%</td><td class="${r.total_return_pct>=0?'up':'dn'}">${r.total_return_pct>=0?'+':''}${r.total_return_pct.toFixed(2)}%</td><td>${r.profit_factor.toFixed(2)}</td><td>${r.sharpe_ratio.toFixed(2)}</td></tr>`).join('')+
+      `</tbody></table>`;
+  }
+  if(cm){
+    html+=`<table class="cm" style="font-size:11px"><thead><tr><th>Réel \\ Préd</th><th>Baisse</th><th>Neutre</th><th>Hausse</th></tr></thead><tbody>`+
+      ['Baisse','Neutre','Hausse'].map((l,i)=>`<tr><th>${l}</th><td>${cm[i][0]}</td><td>${cm[i][1]}</td><td>${cm[i][2]}</td></tr>`).join('')+
+      `</tbody></table>`;
+  }
+  return html;
+}
+
+function renderResult(){
+  const t=TRAIN.test;if(!t)return;
+  const bt=t.best_threshold_backtest||t.backtest;
+  const buckets=(t.confidence_metrics?.buckets||[]).filter(b=>b.n_signals>0);
+  let confHtml='';
+  if(buckets.length){
+    confHtml=`<div style="margin:8px 0"><div class="mut" style="margin-bottom:4px">Précision directionnelle selon la confiance :</div>
+      <table style="font-size:11px"><thead><tr><th>Conf.</th><th>Signaux</th><th>Précision</th><th>Dir. Win</th><th>Brut moy.</th></tr></thead><tbody>`+
+      buckets.map(b=>`<tr><td>≥ ${(b.threshold*100).toFixed(0)}%</td><td>${b.n_signals} (${(b.coverage*100).toFixed(0)}%)</td><td><b>${(b.precision*100).toFixed(1)}%</b></td><td>${b.directional_win_rate!=null?(b.directional_win_rate*100).toFixed(1)+'%':'—'}</td><td class="${(b.avg_gross_return_pct||0)>=0?'up':'dn'}">${b.avg_gross_return_pct!=null?(b.avg_gross_return_pct>=0?'+':'')+b.avg_gross_return_pct.toFixed(3)+'%':'—'}</td></tr>`).join('')+
+      `</tbody></table></div>`;
+  }
+  $('#res').innerHTML=`
+    <div class="kv" style="margin-bottom:8px">
+      <span>Accuracy / Baseline</span><b>${(t.acc*100).toFixed(1)}% / ${(t.baseline*100).toFixed(1)}%</b>
+      <span>Macro F1 / Brier</span><b>${t.f1.toFixed(3)} / ${(t.confidence_metrics?.brier_score??0).toFixed(4)}</b>
+    </div>
+    ${renderBacktestBlock(bt,t.threshold_sweep,t.cm)}
+    ${confHtml}`;
+}
+
+/* ==================== EVALUATION & REPLAY ==================== */
+$('#e-new').onclick=()=>newReplay();
+$('#e-reveal').onclick=()=>{REVEALED=true;drawReplay();renderVerdict()};
+$('#e-auto').onchange=()=>{if($('#e-auto').checked&&R){REVEALED=true;drawReplay();renderVerdict()}};
+$('#e-eval').onclick=runGlobalEval;
+
+async function newReplay(){
+  try{
+    R=await api(`/api/replay?mode=${$('#e-mode').value}`);
+    REVEALED=$('#e-auto').checked;
+    SELTS=R.end_ts;
+    $('#e-info').textContent=`${D(R.end_ts)} · ${R.in_test?'Test (hors échantillon)':'Train/Val'}`;
+    drawReplay();renderVerdict();
+  }catch(e){toast(e.message)}
+}
+
+function renderVerdict(){
+  if(!R)return;
+  const p=R.probs,cls=['dn','mut','up'];
+  let h=R.labels.map((l,i)=>`<div class="pb"><span class="${cls[i]}">${l}</span><div class="bar"><i style="width:${(p[i]*100).toFixed(1)}%"></i></div><b>${(p[i]*100).toFixed(1)}%</b></div>`).join('');
+  h+=`<div style="margin-top:10px">Prédiction du bot : <b class="${cls[R.pred]}">${R.labels[R.pred]}</b></div>`;
+  if(REVEALED){
+    h+=`<div style="margin-top:6px">Réalité (horizon ${R.h} bougies) : <b class="${cls[R.true]}">${R.labels[R.true]}</b> (${R.ret>=0?'+':''}${(R.ret*100).toFixed(2)}%)</div>
+        <div style="margin-top:8px;font-weight:700" class="${R.correct?'up':'dn'}">${R.correct?'✔ Bonne prédiction !':'✘ Prédiction ratée'}</div>`;
+  }else{
+    h+=`<div class="mut" style="margin-top:8px">Clique sur « Voir la suite » pour révéler les ${R.h} bougies suivantes.</div>`;
+  }
+  $('#e-verdict').innerHTML=h;
+}
+
+function drawReplay(){
+  if(!R)return;
+  const[x,w,h]=fit($('#cv-replay'));
+  x.clearRect(0,0,w,h);
+  const past=R.past,fut=REVEALED?R.future:{t:[],o:[],h:[],l:[],c:[]};
+  const allO=past.o.concat(fut.o),allH=past.h.concat(fut.h),allL=past.l.concat(fut.l),allC=past.c.concat(fut.c);
+  const nTotal=past.c.length+(REVEALED?fut.c.length:R.h+2);
+  const c0=past.c[past.c.length-1];
+  const barUp=c0*(1+R.hi),barDn=c0*(1+R.lo);
+  const mn=Math.min(...allL,barDn)*0.9995,mx=Math.max(...allH,barUp)*1.0005;
+  const P={l:12,r:68,t:16,b:24},cw=(w-P.l-P.r)/Math.max(nTotal,10);
+  const py=v=>P.t+(h-P.t-P.b)*(1-(v-mn)/(mx-mn));
+
+  // Grille prix
+  x.strokeStyle='#1e2a45';x.fillStyle='#7384ad';x.font='11px sans-serif';
+  for(let i=0;i<=5;i++){
+    const v=mn+(mx-mn)*i/5,y=py(v);
+    x.beginPath();x.moveTo(P.l,y);x.lineTo(w-P.r,y);x.stroke();
+    x.fillText(v.toFixed(1),w-P.r+6,y+4);
+  }
+
+  // Barrières haute / basse (Triple Barrière / ATR)
+  const xSplit=P.l+past.c.length*cw;
+  x.save();x.setLineDash([4,4]);
+  x.strokeStyle='rgba(52,211,153,.45)';x.beginPath();x.moveTo(xSplit,py(barUp));x.lineTo(w-P.r,py(barUp));x.stroke();
+  x.strokeStyle='rgba(251,79,107,.45)';x.beginPath();x.moveTo(xSplit,py(barDn));x.lineTo(w-P.r,py(barDn));x.stroke();
+  x.restore();
+
+  // Séparateur présent / futur
+  x.strokeStyle='#22d3ee';x.lineWidth=1.5;x.beginPath();x.moveTo(xSplit,P.t);x.lineTo(xSplit,h-P.b);x.stroke();
+
+  // Bougies
+  for(let i=0;i<allC.length;i++){
+    const isFut=i>=past.c.length;
+    const cx=P.l+(i+0.5)*cw,up=allC[i]>=allO[i];
+    x.strokeStyle=up?'#34d399':'#fb4f6b';
+    x.fillStyle=up?'#34d399':'#fb4f6b';
+    x.globalAlpha=isFut?0.9:0.75;
+    x.beginPath();x.moveTo(cx,py(allH[i]));x.lineTo(cx,py(allL[i]));x.stroke();
+    const y1=py(Math.max(allO[i],allC[i])),y2=py(Math.min(allO[i],allC[i]));
+    x.fillRect(cx-cw*0.32,y1,Math.max(2,cw*0.64),Math.max(1.5,y2-y1));
+  }
+  x.globalAlpha=1;
+
+  // Trajectoire pensée par le bot
+  const score=R.probs[2]-R.probs[0];
+  const target=c0*(1+score*R.scale*1.5);
+  x.strokeStyle='#e879f9';x.lineWidth=2.5;x.beginPath();
+  x.moveTo(P.l+(past.c.length-0.5)*cw,py(c0));
+  x.lineTo(P.l+(past.c.length+R.h-0.5)*cw,py(target));
+  x.stroke();
+}
+
+async function runGlobalEval(){
+  $('#e-global').innerHTML='Évaluation et backtest en cours…';
+  try{
+    const res=await api(`/api/evaluate?n=${$('#e-n').value}&mode=${$('#e-mode').value}`);
+    const bt=res.best_threshold_backtest||res.backtest;
+    $('#e-global').innerHTML=`
+      <div class="kv" style="margin-bottom:8px">
+        <span>Échantillons</span><b>${res.n} (${res.mode})</b>
+        <span>Accuracy / Baseline</span><b>${(res.acc*100).toFixed(1)}% / ${(res.baseline*100).toFixed(1)}%</b>
+        <span>Précision directionnelle</span><b>${res.dir_acc!=null?(res.dir_acc*100).toFixed(1)+'%':'—'} (${res.n_signals} signaux)</b>
+      </div>
+      ${renderBacktestBlock(bt,null,res.cm)}`;
+  }catch(e){$('#e-global').innerHTML=`<span class="dn">${e.message}</span>`}
+}
+
+/* ==================== MARCHE & PREDICTION ==================== */
+$('#m-load').onclick=()=>loadMarket(true);
+$('#m-ghost').onchange=drawMarket;
+$('#m-mark').onchange=drawMarket;
+$('#m-th').oninput=()=>{$('#m-thv').textContent=$('#m-th').value;drawMarket()};
+$('#m-pred').onclick=async()=>{
+  try{
+    const r=await api('/api/predict?n=100');
+    const cls=['dn','mut','up'];
+    $('#m-predout').innerHTML=
+      `<div class="big ${cls[r.probs.indexOf(Math.max(...r.probs))]}">${r.label}</div>
+       <div class="mut" style="margin-bottom:8px">${D(r.ts)}</div>`+
+      ['Baisse','Neutre','Hausse'].map((l,i)=>`<div class="pb"><span class="${cls[i]}">${l}</span><div class="bar"><i style="width:${(r.probs[i]*100).toFixed(1)}%"></i></div><b>${(r.probs[i]*100).toFixed(1)}%</b></div>`).join('');
+  }catch(e){toast(e.message)}
+};
+
+async function loadMarket(force){
+  if(!force&&CH)return drawMarket();
+  const ds=INFO.datasets[+($('#m-ds').value||0)];if(!ds)return;
+  const n=+$('#m-n').value;
+  try{
+    CH=await api(`/api/candles?symbol=${ds.symbol}&interval=${ds.interval}&n=${n}`);
+    VIEW.count=Math.min(140,CH.c.length);
+    VIEW.start=Math.max(0,CH.c.length-VIEW.count);
+    SER=null;
+    if(CUR.name){
+      try{SER=await api(`/api/series?n=${n}`)}catch(e){SER=null}
+    }
+    drawMarket();
+  }catch(e){toast(e.message)}
+}
+
+function drawMarket(){
+  if(!CH||!CH.c.length)return;
+  const[x,w,h]=fit($('#cv-chart'));
+  x.clearRect(0,0,w,h);
+  const s=Math.max(0,Math.min(VIEW.start,CH.c.length-10));
+  const e=Math.min(CH.c.length,s+VIEW.count);
+  const vis=e-s;if(vis<=0)return;
+
+  const P={l:12,r:66,t:14,b:22},hMain=(h-P.t-P.b)*0.74,hSub=(h-P.t-P.b)*0.22,gap=10;
+  const mn=Math.min(...CH.l.slice(s,e))*0.9995,mx=Math.max(...CH.h.slice(s,e))*1.0005;
+  const cw=(w-P.l-P.r)/vis;
+  const py=v=>P.t+hMain*(1-(v-mn)/(mx-mn));
+
+  // Grille prix
+  x.strokeStyle='#1e2a45';x.fillStyle='#7384ad';x.font='10.5px sans-serif';
+  for(let i=0;i<=4;i++){
+    const v=mn+(mx-mn)*i/4,y=py(v);
+    x.beginPath();x.moveTo(P.l,y);x.lineTo(w-P.r,y);x.stroke();
+    x.fillText(v.toFixed(1),w-P.r+6,y+3);
+  }
+
+  // Map timestamp -> probabilities
+  const probMap=new Map();
+  if(SER&&SER.ts){for(let k=0;k<SER.ts.length;k++)probMap.set(SER.ts[k],SER.probs[k])}
+  const thr=+$('#m-th').value/100;
+
+  // Bougies + signaux
+  for(let i=s;i<e;i++){
+    const idx=i-s,cx=P.l+(idx+0.5)*cw,up=CH.c[i]>=CH.o[i];
+    x.strokeStyle=up?'#34d399':'#fb4f6b';x.fillStyle=up?'#34d399':'#fb4f6b';
+    x.beginPath();x.moveTo(cx,py(CH.h[i]));x.lineTo(cx,py(CH.l[i]));x.stroke();
+    const y1=py(Math.max(CH.o[i],CH.c[i])),y2=py(Math.min(CH.o[i],CH.c[i]));
+    x.fillRect(cx-cw*0.32,y1,Math.max(1.5,cw*0.64),Math.max(1.2,y2-y1));
+
+    const pr=probMap.get(CH.t[i]);
+    if(pr&&$('#m-mark').checked){
+      const mp=Math.max(...pr),cls=pr.indexOf(mp);
+      if(cls===2&&mp>=thr){
+        x.fillStyle='#34d399';x.beginPath();const yb=py(CH.l[i])+12;
+        x.moveTo(cx,yb-7);x.lineTo(cx-4,yb);x.lineTo(cx+4,yb);x.fill();
+      }else if(cls===0&&mp>=thr){
+        x.fillStyle='#fb4f6b';x.beginPath();const yt=py(CH.h[i])-12;
+        x.moveTo(cx,yt+7);x.lineTo(cx-4,yt);x.lineTo(cx+4,yt);x.fill();
+      }
+    }
+  }
+
+  // Pensée du bot sur la dernière bougie
+  if(SER&&SER.probs&&SER.probs.length&&$('#m-ghost').checked){
+    const lastPr=SER.probs[SER.probs.length-1];
+    const score=lastPr[2]-lastPr[0];
+    const lastIdx=vis-1,cLast=CH.c[e-1];
+    const target=cLast*(1+score*(SER.scale||0.002)*2.0);
+    x.strokeStyle='#e879f9';x.lineWidth=2.5;x.beginPath();
+    x.moveTo(P.l+(lastIdx+0.5)*cw,py(cLast));
+    x.lineTo(Math.min(w-P.r,P.l+(lastIdx+SER.horizon+0.5)*cw),py(target));
+    x.stroke();x.lineWidth=1;
+  }
+
+  // Panneau bas : Score P(hausse) - P(baisse)
+  const yTop=P.t+hMain+gap,yMid=yTop+hSub/2;
+  x.strokeStyle='#1e2a45';x.strokeRect(P.l,yTop,w-P.l-P.r,hSub);
+  x.beginPath();x.moveTo(P.l,yMid);x.lineTo(w-P.r,yMid);x.stroke();
+  if(probMap.size){
+    x.strokeStyle='#22d3ee';x.lineWidth=1.5;x.beginPath();let st=false;
+    for(let i=s;i<e;i++){
+      const pr=probMap.get(CH.t[i]);if(!pr){st=false;continue}
+      const sc=pr[2]-pr[0],cx=P.l+(i-s+0.5)*cw,sy=yMid-sc*(hSub/2);
+      st?x.lineTo(cx,sy):x.moveTo(cx,sy);st=true;
+    }
+    x.stroke();x.lineWidth=1;
+  }
+
+  // Curseur survol
+  if(VIEW.hover>=s&&VIEW.hover<e){
+    const cx=P.l+(VIEW.hover-s+0.5)*cw;
+    x.strokeStyle='rgba(215,226,255,.35)';x.beginPath();x.moveTo(cx,P.t);x.lineTo(cx,h-P.b);x.stroke();
+  }
+}
+
+const cvCh=$('#cv-chart');
+cvCh.onwheel=ev=>{ev.preventDefault();if(!CH)return;const d=ev.deltaY>0?12:-12;VIEW.count=Math.max(30,Math.min(CH.c.length,VIEW.count+d));VIEW.start=Math.max(0,Math.min(CH.c.length-VIEW.count,VIEW.start));drawMarket()};
+cvCh.onmousedown=ev=>{VIEW.drag=true;VIEW.dragX=ev.clientX;VIEW.dragStart=VIEW.start};
+window.addEventListener('mouseup',()=>VIEW.drag=false);
+cvCh.onmousemove=ev=>{
+  if(!CH)return;const r=cvCh.getBoundingClientRect();
+  if(VIEW.drag){
+    const dx=ev.clientX-VIEW.dragX,bars=Math.round(-dx/(r.width/VIEW.count));
+    VIEW.start=Math.max(0,Math.min(CH.c.length-VIEW.count,VIEW.dragStart+bars));drawMarket();return;
+  }
+  const idx=VIEW.start+Math.floor((ev.clientX-r.left-12)/((r.width-78)/VIEW.count));
+  if(idx>=0&&idx<CH.c.length){
+    VIEW.hover=idx;SELTS=CH.t[idx];drawMarket();
+    $('#m-sel').innerHTML=`<div class="kv"><span>Date</span><b>${D(CH.t[idx])}</b><span>Open</span><b>${CH.o[idx]}</b><span>High</span><b class="up">${CH.h[idx]}</b><span>Low</span><b class="dn">${CH.l[idx]}</b><span>Close</span><b>${CH.c[idx]}</b><span>Volume</span><b>${CH.v[idx].toFixed(1)}</b></div>`;
+  }
+};
+
+/* ==================== CERVEAU (MLP / GRU / CONV1D -> GRU) ==================== */
+$('#b-ref').onclick=loadBrain;
+async function loadBrain(){
+  try{
+    BRAINDATA=await api('/api/brain'+(SELTS?`?at=${SELTS}`:''));
+    $('#b-info').textContent=`${BRAINDATA.architecture.toUpperCase()} · ${BRAINDATA.total_params.toLocaleString()} params · fenêtre=${BRAINDATA.window}`;
+    drawBrain();
+  }catch(e){$('#b-info').textContent=e.message}
+}
+
+function drawBrain(){
+  if(!BRAINDATA)return;
+  const[x,w,h]=fit($('#cv-brain'));
+  x.clearRect(0,0,w,h);
+  const L=BRAINDATA.show.length,P={l:90,r:90,t:34,b:22};
+  BRAIN_NODES=[];
+  const pos=new Map();
+
+  // Calcul des positions de chaque neurone / filtre / unité GRU
+  for(let l=0;l<L;l++){
+    const ids=BRAINDATA.show[l],n=ids.length;
+    const lx=P.l+(w-P.l-P.r)*(L>1?l/(L-1):0.5);
+    x.fillStyle='#7384ad';x.font='bold 11px sans-serif';x.textAlign='center';
+    x.fillText(BRAINDATA.layer_titles[l]||`Couche ${l}`,lx,18);
+    ids.forEach((id,k)=>{
+      const ly=P.t+(h-P.t-P.b)*((k+0.5)/Math.max(n,1));
+      pos.set(`${l}:${id}`,{x:lx,y:ly,l,id,name:BRAINDATA.names[l][id]});
+      BRAIN_NODES.push({x:lx,y:ly,l,id});
+    });
+  }
+
+  // Connexions pondérées
+  BRAINDATA.edges.forEach((elist,k)=>{
+    elist.forEach(([u,v,wt])=>{
+      const a=pos.get(`${k}:${u}`),b=pos.get(`${k+1}:${v}`);
+      if(!a||!b)return;
+      x.strokeStyle=wt>=0?`rgba(34,211,238,${0.08+0.55*Math.abs(wt)})`:`rgba(251,79,107,${0.08+0.55*Math.abs(wt)})`;
+      x.lineWidth=0.6+1.8*Math.abs(wt);
+      x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke();
+    });
+  });
+
+  // Noeuds (halo = activation, anneau externe = delta poids en live)
+  BRAIN_NODES.forEach(nd=>{
+    const act=BRAINDATA.acts&&BRAINDATA.acts[nd.l]?Math.min(1,Math.abs(BRAINDATA.acts[nd.l][nd.id]||0)):0.25;
+    const dlt=nd.l>0&&BRAINDATA.delta&&BRAINDATA.delta[nd.l-1]?Math.min(1,(BRAINDATA.delta[nd.l-1][nd.id]||0)*80):0;
+    const r=nd.l===L-1?9:5.2;
+
+    // Halo d'activation
+    if(act>0.05){
+      const g=x.createRadialGradient(nd.x,nd.y,1,nd.x,nd.y,r+8*act);
+      g.addColorStop(0,'rgba(232,121,249,0.55)');g.addColorStop(1,'rgba(232,121,249,0)');
+      x.fillStyle=g;x.beginPath();x.arc(nd.x,nd.y,r+8*act,0,Math.PI*2);x.fill();
+    }
+    // Anneau mouvement des poids
+    if(dlt>0.05){
+      x.strokeStyle=`rgba(251,191,36,${dlt})`;x.lineWidth=2;
+      x.beginPath();x.arc(nd.x,nd.y,r+3,0,Math.PI*2);x.stroke();
+    }
+    // Corps du neurone
+    x.fillStyle=nd.l===0?'#22d3ee':(nd.l===L-1?'#34d399':'#a78bfa');
+    x.beginPath();x.arc(nd.x,nd.y,r,0,Math.PI*2);x.fill();
+
+    // Labels d'entrée et de sortie
+    if(nd.l===0){x.fillStyle='#9fb0d8';x.font='10px sans-serif';x.textAlign='right';x.fillText(BRAINDATA.names[0][nd.id],nd.x-9,nd.y+3)}
+    if(nd.l===L-1){x.fillStyle='#fff';x.font='bold 11px sans-serif';x.textAlign='left';x.fillText(BRAINDATA.names[L-1][nd.id],nd.x+13,nd.y+4)}
+  });
+}
+
+$('#cv-brain').onclick=async ev=>{
+  if(!BRAIN_NODES.length)return;
+  const r=$('#cv-brain').getBoundingClientRect();
+  const mx=ev.clientX-r.left,my=ev.clientY-r.top;
+  let best=null,bd=18;
+  BRAIN_NODES.forEach(n=>{const d=Math.hypot(n.x-mx,n.y-my);if(d<bd){bd=d;best=n}});
+  if(!best)return;
+  try{
+    const d=await api(`/api/neuron?layer=${best.l}&idx=${best.id}`);
+    let html=`<div style="font-size:15px;font-weight:800;color:var(--cy)">${d.name}</div><div class="mut" style="margin-bottom:8px">${d.kind}</div>`;
+    if(d.bias!=null){
+      html+=`<div class="kv" style="margin-bottom:8px"><span>Biais</span><b>${d.bias.toFixed(4)}</b><span>Moy / Std poids</span><b>${d.w_mean.toFixed(4)} / ${d.w_std.toFixed(4)}</b><span>Max |W|</span><b>${d.w_absmax.toFixed(4)}</b></div>`;
+    }
+    if(d.top_in){
+      html+=`<div class="mut" style="margin:6px 0 3px">Principales entrées :</div>`+
+        d.top_in.map(t=>`<div class="kv"><span>${t.name}</span><b class="${t.w>=0?'up':'dn'}">${t.w>=0?'+':''}${t.w.toFixed(4)}</b></div>`).join('');
+    }
+    if(d.top_out){
+      html+=`<div class="mut" style="margin:8px 0 3px">Principales sorties :</div>`+
+        d.top_out.map(t=>`<div class="kv"><span>${t.name}</span><b class="${t.w>=0?'up':'dn'}">${t.w>=0?'+':''}${t.w.toFixed(4)}</b></div>`).join('');
+    }
+    $('#b-neuron').innerHTML=html;
+
+    // Graphique activité temporelle dans la fenêtre (GRU / Conv1D / Feature)
+    if(d.lag_profile&&d.lag_profile.length){
+      $('#b-lag-wrap').style.display='block';
+      lineChart($('#cv-lag'),[{n:'|activation|',d:d.lag_profile,c:'#e879f9'}],{min:0});
+    }else{$('#b-lag-wrap').style.display='none'}
+
+    // Histogramme des poids (couches denses)
+    if(d.hist&&d.hist.length){
+      $('#b-hist-wrap').style.display='block';
+      const[hx,hw,hh]=fit($('#cv-hist'));
+      const mxH=Math.max(...d.hist,1),bw=(hw-10)/d.hist.length;
+      hx.fillStyle='#22d3ee';
+      d.hist.forEach((v,i)=>{const bh=(hh-14)*(v/mxH);hx.fillRect(5+i*bw,hh-10-bh,Math.max(1,bw-1),bh)});
+    }else{$('#b-hist-wrap').style.display='none'}
+  }catch(e){toast(e.message)}
+};
+
+window.addEventListener('resize',()=>{
+  if($('#p-train').classList.contains('on'))drawCurves();
+  if($('#p-eval').classList.contains('on'))drawReplay();
+  if($('#p-market').classList.contains('on'))drawMarket();
+  if($('#p-brain').classList.contains('on'))drawBrain();
+});
+
+(async()=>{await refreshInfo();fillDefaults();pollTrain()})();
+</script>
+</body>
+</html>

@@ -14,8 +14,8 @@
 # | File    : train_supervised.py      |
 # | Login   : CHAT-DISPARU             |
 # | Email   : gaetanfranca@proton.me   |
-# | Created : 24/11/2026 14:45:14      |
-# | Updated : 24/11/2026 14:45:14      |
+# | Created : 25/11/2026 15:01:46      |
+# | Updated : 25/11/2026 15:01:46      |
 # | END HEADER                         |
 # +------------------------------------+
 
@@ -33,7 +33,8 @@ if str(ROOT_DIR) not in sys.path:
 from config.data import SYMBOL, INTERVAL
 from config.model import SUPERVISED_CONFIG, SUPERVISED_MODELS_DIR
 from src.data.storage import DataStorage
-from src.neural_network.losses import compute_accuracy, get_loss, macro_precision_recall_f1
+from src.evaluation.reports import evaluate_trading_model
+from src.neural_network.losses import get_loss
 from src.neural_network.optimizers import Adam, AdamW
 from src.preprocessing.dataset import prepare_supervised_datasets
 from src.supervised.model import SupervisedMarketModel
@@ -42,37 +43,55 @@ from src.utils.logger import get_logger
 logger = get_logger(__name__)
 
 
-def compute_confusion_matrix(y_pred: np.ndarray, y_true: np.ndarray, num_classes: int = 3) -> np.ndarray:
-	pred_cls = np.argmax(y_pred, axis=1)
-	true_cls = np.argmax(y_true, axis=1) if y_true.ndim == 2 else y_true
-	cm = np.zeros((num_classes, num_classes), dtype=np.int64)
-	for t, p in zip(true_cls, pred_cls):
-		cm[t, p] += 1
-	return cm
-
-
 def main() -> None:
-	parser = argparse.ArgumentParser(description="Entraîne le modèle supervisé BTCUSDT (Phase 05).")
+	parser = argparse.ArgumentParser(description="Entraîne et évalue le modèle supervisé BTCUSDT.")
 	parser.add_argument("--epochs", type=int, default=SUPERVISED_CONFIG["epochs"])
 	parser.add_argument("--batch-size", type=int, default=SUPERVISED_CONFIG["batch_size"])
 	parser.add_argument("--lr", type=float, default=SUPERVISED_CONFIG["learning_rate"])
 	parser.add_argument("--patience", type=int, default=SUPERVISED_CONFIG["patience"])
-	parser.add_argument("--loss", type=str, default="categoricalCrossentropy",
-						choices=["categoricalCrossentropy", "labelSmoothingCrossentropy", "focal"])
-	parser.add_argument("--weight-decay", type=float, default=0.0, help="Si > 0, utilise AdamW")
-	parser.add_argument("--name", type=str, default="supervised_mlp", help="Préfixe des fichiers sauvegardés")
+	parser.add_argument(
+		"--loss",
+		type=str,
+		default="labelSmoothingCrossentropy",
+		choices=["categoricalCrossentropy", "labelSmoothingCrossentropy", "focal"],
+	)
+	parser.add_argument("--weight-decay", type=float, default=0.01, help="Si > 0, utilise AdamW")
+	parser.add_argument(
+		"--arch",
+		type=str,
+		default=SUPERVISED_CONFIG.get("architecture", "conv_gru"),
+		choices=["mlp", "gru", "conv_gru", "conv"],
+		help="Architecture du réseau",
+	)
+	parser.add_argument("--gru-units", type=int, default=SUPERVISED_CONFIG.get("gru_units", 32))
+	parser.add_argument("--conv-filters", type=int, default=SUPERVISED_CONFIG.get("conv_filters", 32))
+	parser.add_argument("--conv-kernel", type=int, default=SUPERVISED_CONFIG.get("conv_kernel_size", 3))
+	parser.add_argument(
+		"--target-mode",
+		type=str,
+		default=SUPERVISED_CONFIG.get("target_mode", "triple_barrier"),
+		choices=["triple_barrier", "atr", "return"],
+		help="Normalisation de la cible : triple_barrier, atr ou return",
+	)
+	parser.add_argument("--atr-mult", type=float, default=None, help="Multiplicateur ATR explicite (sinon calibré sur train)")
+	parser.add_argument("--conf-threshold", type=float, default=SUPERVISED_CONFIG.get("confidence_threshold", 0.50))
+	parser.add_argument("--hidden", type=str, default=None, help="Couches denses cachées, ex: 32")
+	parser.add_argument("--name", type=str, default="supervised_conv_gru", help="Préfixe des fichiers sauvegardés")
 	args = parser.parse_args()
 
-	#chargement donne brut
 	storage = DataStorage()
 	raw_df = storage.load_raw(symbol=SYMBOL, interval=INTERVAL)
 	logger.info(f"Données brutes chargées : {len(raw_df)} bougies {SYMBOL} ({INTERVAL})")
 
-	#Train / Val / Test
+	horizon = SUPERVISED_CONFIG["prediction_horizon"]
+	window_size = SUPERVISED_CONFIG["window_size"]
+
 	data = prepare_supervised_datasets(
 		raw_df=raw_df,
-		window_size=SUPERVISED_CONFIG["window_size"],
-		horizon=SUPERVISED_CONFIG["prediction_horizon"],
+		window_size=window_size,
+		horizon=horizon,
+		target_mode=args.target_mode,
+		atr_multiplier=args.atr_mult,
 	)
 
 	X_train, y_train_oh = data["X_train"], data["y_train_onehot"]
@@ -81,24 +100,28 @@ def main() -> None:
 	scaler = data["scaler"]
 
 	n_features = X_train.shape[2]
-	logger.info(f"Nombre de features détectées : {n_features} | Shape entrée : {X_train.shape[1:]}")
+	logger.info(f"Features={n_features} | Shape entrée={X_train.shape[1:]} | Cible={args.target_mode}")
 
-	#distribution classwe verif equilibre
 	for split_name, y_arr in [("Train", data["y_train"]), ("Val", data["y_val"]), ("Test", data["y_test"])]:
 		counts = np.bincount(y_arr, minlength=3)
 		logger.info(f"Distribution {split_name} (Baisse/Neutre/Hausse) : {counts.tolist()}")
 
-	#init modele et optimiseur
 	model = SupervisedMarketModel(
-		window_size=SUPERVISED_CONFIG["window_size"],
+		window_size=window_size,
 		n_features=n_features,
-		hidden_layers=SUPERVISED_CONFIG["hidden_layers"],
+		hidden_layers=[int(x) for x in args.hidden.split(",") if x.strip()] if args.hidden is not None else None,
 		num_classes=SUPERVISED_CONFIG["num_classes"],
 		seed=SUPERVISED_CONFIG["seed"],
+		architecture=args.arch,
+		gru_units=args.gru_units,
+		conv_filters=args.conv_filters,
+		conv_kernel_size=args.conv_kernel,
 	)
 	model.network.mean = scaler.mean_
 	model.network.std = scaler.std_
 	model.thresholds = data["thresholds"]
+	model.target_mode = data["target_mode"]
+	model.barrier_mult = data["barrier_mult"]
 	model.feature_columns = data["feature_columns"]
 
 	if args.weight_decay > 0.0:
@@ -109,11 +132,10 @@ def main() -> None:
 		opt_name = "Adam"
 
 	logger.info(
-		f"Début entraînement | Optimiseur={opt_name} | lr={args.lr} | loss={args.loss} | "
-		f"epochs={args.epochs} | batch_size={args.batch_size} | patience={args.patience}"
+		f"Début entraînement | Arch={args.arch} | Opt={opt_name} | lr={args.lr} | loss={args.loss} | "
+		f"epochs={args.epochs} | batch_size={args.batch_size}"
 	)
 
-	#train
 	history = model.fit(
 		X_train=X_train,
 		y_train_onehot=y_train_oh,
@@ -135,22 +157,50 @@ def main() -> None:
 		f"val_f1={history['val_f1'][idx]:.4f}"
 	)
 
-	#eval final hors echantillions
+	# Évaluation hors échantillon : classification + précision sous confiance + mini-backtest avec frais
 	loss_fn = get_loss(args.loss)
 	test_preds = model.predict_proba(X_test)
 	test_loss = loss_fn(test_preds, y_test_oh)
-	test_acc = compute_accuracy(test_preds, y_test_oh)
-	test_p, test_r, test_f1 = macro_precision_recall_f1(test_preds, y_test_oh)
-	cm = compute_confusion_matrix(test_preds, y_test_oh)
+
+	eval_rep = evaluate_trading_model(
+		probs=test_preds,
+		y_true=y_test_oh,
+		df_split=data["df_test"],
+		window_indices=data["idx_test"],
+		horizon=horizon,
+		conf_threshold=args.conf_threshold,
+		barrier_mult=data["barrier_mult"] if args.target_mode == "triple_barrier" else None,
+	)
 
 	logger.info("=== ÉVALUATION TEST SET (HORS ÉCHANTILLON) ===")
 	logger.info(
-		f"test_loss={test_loss:.4f} | test_acc={test_acc:.4f} | "
-		f"precision={test_p:.4f} | recall={test_r:.4f} | macro_f1={test_f1:.4f}"
+		f"test_loss={test_loss:.4f} | test_acc={eval_rep['accuracy']:.4f} | "
+		f"macro_f1={eval_rep['macro_f1']:.4f} | brier={eval_rep['confidence_metrics']['brier_score']:.4f}"
 	)
-	logger.info(f"Matrice de confusion (lignes=vrai [0,1,2], cols=prédit [0,1,2]) :\n{cm}")
+	logger.info(f"Matrice de confusion :\n{np.array(eval_rep['confusion_matrix'])}")
 
-	#sauvegarde reproductible des artefact
+	logger.info("--- Précision quand le modèle est confiant ---")
+	for b in eval_rep["confidence_metrics"]["buckets"]:
+		if b["n_signals"] > 0:
+			logger.info(
+				f"  Conf >= {b['threshold']*100:4.0f}% | signaux={b['n_signals']:5d} ({b['coverage']*100:5.1f}%) | "
+				f"précision={b['precision']*100:5.1f}% | dir_win={b['directional_win_rate']*100:5.1f}% | "
+				f"gain_brut={b['avg_gross_return_pct']:+.4f}%"
+			)
+
+	bt = eval_rep["backtest"]
+	best_bt = eval_rep["best_threshold_backtest"]
+	logger.info(
+		f"--- Mini-Backtest (avec frais) @ conf >= {bt['conf_threshold']*100:.0f}% ---\n"
+		f"  Trades={bt['n_trades']} (L:{bt['long_trades']}/S:{bt['short_trades']}) | WinRate={bt['win_rate']*100:.1f}% | "
+		f"NetPnL={bt['total_return_pct']:+.2f}% | PF={bt['profit_factor']:.2f} | MaxDD={bt['max_drawdown_pct']:.2f}% | Sharpe={bt['sharpe_ratio']:.2f}"
+	)
+	logger.info(
+		f"--- Meilleur seuil sur Test @ conf >= {best_bt['conf_threshold']*100:.0f}% ---\n"
+		f"  Trades={best_bt['n_trades']} | WinRate={best_bt['win_rate']*100:.1f}% | "
+		f"NetPnL={best_bt['total_return_pct']:+.2f}% | PF={best_bt['profit_factor']:.2f} | Sharpe={best_bt['sharpe_ratio']:.2f}"
+	)
+
 	SUPERVISED_MODELS_DIR.mkdir(parents=True, exist_ok=True)
 	model_path = SUPERVISED_MODELS_DIR / f"{args.name}.npy"
 	scaler_path = SUPERVISED_MODELS_DIR / f"{args.name}_scaler.json"
@@ -169,17 +219,21 @@ def main() -> None:
 			"patience": args.patience,
 			"loss": args.loss,
 			"optimizer": opt_name,
+			"architecture": args.arch,
+			"gru_units": args.gru_units,
+			"conv_filters": args.conv_filters,
+			"conv_kernel_size": args.conv_kernel,
+			"target_mode": args.target_mode,
+			"barrier_mult": data["barrier_mult"],
+			"hidden_layers": model.hidden_layers,
 		},
-		"thresholds": {"bearish_max": data["thresholds"][0], "bullish_min": data["thresholds"][1]},
+		"test_start": int(data["ts_test"][0]) if len(data["ts_test"]) else None,
+		"thresholds": data["thresholds"],
 		"feature_columns": data["feature_columns"],
 		"best_epoch": best_ep,
 		"test_metrics": {
 			"loss": test_loss,
-			"accuracy": test_acc,
-			"macro_precision": test_p,
-			"macro_recall": test_r,
-			"macro_f1": test_f1,
-			"confusion_matrix": cm.tolist(),
+			**eval_rep,
 		},
 		"history": history,
 	}
@@ -187,8 +241,6 @@ def main() -> None:
 		json.dump(report, f, indent=4)
 
 	logger.info(f"Modèle sauvegardé : {model_path}")
-	logger.info(f"Scaler sauvegardé : {scaler_path}")
-	logger.info(f"Rapport sauvegardé : {report_path}")
 
 
 if __name__ == "__main__":

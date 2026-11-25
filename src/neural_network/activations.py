@@ -27,7 +27,7 @@ def relu(z: np.ndarray) -> np.ndarray:
 
 
 def relu_derivative(z: np.ndarray) -> np.ndarray:
-	return np.where(z > 0.0, 1.0, 0.0)
+	return (z > 0.0).astype(z.dtype)
 
 
 def sigmoid(z: np.ndarray) -> np.ndarray:
@@ -54,7 +54,7 @@ def linear(z: np.ndarray) -> np.ndarray:
 
 
 def linear_derivative(z: np.ndarray) -> np.ndarray:
-	return np.ones_like(z, dtype=np.float64)
+	return np.ones_like(z)
 
 
 def softmax(z: np.ndarray) -> np.ndarray:

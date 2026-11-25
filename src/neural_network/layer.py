@@ -24,20 +24,21 @@ from .activations import linear, relu, sigmoid, softmax, tanh
 
 
 class Layer:
-	def __init__(self, n_in: int, n_out: int, activation: str = "relu", rng: np.random.Generator | None = None):
+	def __init__(self, n_in: int, n_out: int, activation: str = "relu", rng: np.random.Generator | None = None, dtype=np.float64):
 		rng = rng if rng is not None else np.random.default_rng()
 
 		self.n_in = n_in
 		self.n_out = n_out
 		self.activation = activation
+		self.dtype = np.dtype(dtype)
 
 		if activation == "relu":
 			limite = np.sqrt(6.0 / n_in)# He uniform
 		else:
 			limite = np.sqrt(6.0 / (n_in + n_out)) # Xavier / Glorot uniform
 
-		self.W = rng.uniform(-limite, limite, size=(n_out, n_in)).astype(np.float64)
-		self.b = np.zeros(n_out, dtype=np.float64)
+		self.W = rng.uniform(-limite, limite, size=(n_out, n_in)).astype(self.dtype)
+		self.b = np.zeros(n_out, dtype=self.dtype)
 
 		self.dW: np.ndarray | None = None
 		self.db: np.ndarray | None = None
