@@ -14,10 +14,11 @@
 # | File    : labels.py                |
 # | Login   : CHAT-DISPARU             |
 # | Email   : gaetanfranca@proton.me   |
-# | Created : 25/11/2026 14:59:24      |
-# | Updated : 25/11/2026 14:59:24      |
+# | Created : 25/11/2026 17:06:07      |
+# | Updated : 25/11/2026 17:06:07      |
 # | END HEADER                         |
 # +------------------------------------+
+
 
 import numpy as np
 import pandas as pd
@@ -128,7 +129,7 @@ def compute_triple_barrier_labels(
 
 	high = df["high"].to_numpy(dtype=np.float64) if "high" in df.columns else close
 	low = df["low"].to_numpy(dtype=np.float64) if "low" in df.columns else close
-	atr = _compute_atr_series(df).fillna(close * 0.002).to_numpy(dtype=np.float64)
+	atr = _compute_atr_series(df).to_numpy(dtype=np.float64); atr = np.where(np.isnan(atr), close * 0.002, atr)
 	atr = np.maximum(atr, close * 1e-6)
 
 	# Matrices futures (M, horizon) pour t+1 ... t+horizon
